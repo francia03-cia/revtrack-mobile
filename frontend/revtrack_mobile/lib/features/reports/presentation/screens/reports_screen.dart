@@ -1,5 +1,7 @@
-import 'dart:html' as html;
+import 'dart:io';
 import 'dart:typed_data';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:revtrack_mobile/core/theme/app_theme.dart';
@@ -155,27 +157,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _saveFile(Uint8List bytes, String fileName) async {
-    try {
-      // Pour le Web (Chrome, Edge, etc.)
-      if (html.window != null) {
-        final blob = html.Blob([bytes]);
-        final url = html.Url.createObjectUrlFromBlob(blob);
-        final anchor = html.AnchorElement(href: url)
-          ..setAttribute('download', fileName)
-          ..click();
-        html.Url.revokeObjectUrl(url);
-        
-        print('✅ Fichier sauvegardé: $fileName');
-      } else {
-        // Pour Mobile/Desktop - Utiliser path_provider
-        // À implémenter pour mobile
-        print('📱 Sauvegarde mobile: $fileName (${bytes.length} bytes)');
-        // Vous pouvez ajouter une logique pour mobile ici
-      }
-    } catch (e) {
-      print('❌ Erreur de sauvegarde: $e');
-      rethrow;
-    }
+    // L'API renvoie l'export en memoire. Sur mobile il n'existe pas de
+    // telechargement navigateur : on ecrit le fichier dans le repertoire
+    // temporaire de l'app, puis on ouvre la feuille de partage du systeme, ce qui
+    // laisse l'utilisateur l'envoyer par mail, WhatsApp ou Drive -- exactement les
+    // destinations demandees par le cahier des charges.
+    //
+    // Le repertoire temporaire est le bon endroit : ces exports sont des copies
+    // jetables, regenerables a la demande, et le systeme peut les purger.
+    final repertoire = await getTemporaryDirectory();
+    final chemin = '${repertoire.path}${Platform.pathSeparator}$fileName';
+
+    await File(chemin).writeAsBytes(bytes, flush: true);
+
+    await Share.shareXFiles([XFile(chemin)], subject: fileName);
   }
 
   String _getStartupName() {
