@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\StartupController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\ExportController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -110,3 +112,37 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/notifications/test', [NotificationsController::class, 'sendTestNotification']);
     Route::post('/notifications/fcm-token', [NotificationsController::class, 'updateFCMToken']);
 });
+
+/*
+|--------------------------------------------------------------------------
+| Declencheur du planificateur
+|--------------------------------------------------------------------------
+|
+| L'hebergement mutualise execute ses taches planifiees dans un chroot qui n'a
+| pas de binaire PHP : ni « php artisan schedule:run », ni le chemin absolu hors
+| chroot que propose le Laravel Toolkit n'y sont executables (verifie le
+| 25/08/2026 : « /opt/plesk/php/8.3/bin/php: No such file or directory »).
+|
+| Le seul declencheur periodique disponible est donc un appel HTTP, emis chaque
+| minute par le cron chroote avec « curl -k » -- le chroot n'a pas non plus de
+| bundle de certificats, d'ou le -k. Cette route n'existe que pour cela : elle
+| est a supprimer si le cron de l'abonnement est un jour de-chroote.
+|
+| Le jeton se compare en temps constant et une requete non authentifiee recoit
+| un 404, pour ne pas signaler l'existence de la route.
+|
+*/
+Route::post('/internal/schedule-run', function (Request $request) {
+    $attendu = (string) config('app.schedule_token');
+
+    if ($attendu === '' || ! hash_equals($attendu, (string) $request->header('X-Schedule-Token'))) {
+        abort(404);
+    }
+
+    Artisan::call('schedule:run');
+
+    return response()->json([
+        'ran_at' => now()->toIso8601String(),
+        'output' => trim(Artisan::output()),
+    ]);
+})->middleware('throttle:12,1');

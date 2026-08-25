@@ -123,4 +123,18 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Jeton du declencheur de planificateur
+    |--------------------------------------------------------------------------
+    |
+    | Secret partage entre la tache planifiee de l'hebergeur et la route
+    | POST /api/internal/schedule-run. Declare ici, et non lu par env() dans la
+    | route : une fois `php artisan config:cache` passe, env() ne rend plus rien.
+    | Laisser vide desactive la route.
+    |
+    */
+
+    'schedule_token' => env('SCHEDULE_TOKEN'),
+
 ];
