@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Requis pour joindre l'API distante : les manifestes debug/profile la declarent
+         deja, mais pas celui-ci, donc un build release n'avait aucun acces reseau. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
     <application
         android:label="revtrack_mobile"
         android:name="${applicationName}"
